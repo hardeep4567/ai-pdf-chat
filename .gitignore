@@ -1,0 +1,21 @@
+# Python
+**/venv/
+**/__pycache__/
+*.py[cod]
+
+# Generated application data
+server/data/uploads/*
+!server/data/uploads/.gitkeep
+server/data/chroma_db/*
+!server/data/chroma_db/.gitkeep
+
+# Node.js / Next.js
+client/node_modules/
+client/.next/
+client/out/
+
+# Local environment files
+.env
+.env.*
+!.env.example
+!.env.local.example
