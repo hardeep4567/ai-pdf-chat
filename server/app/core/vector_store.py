@@ -43,17 +43,32 @@ class VectorStore:
         self,
         query_embedding: list[float],
         n_results: int = 5,
+        document_id: str | None = None,
     ) -> list[str]:
-        """Find the most relevant text chunks."""
+        """Find relevant text chunks from a document."""
 
-        results = self.collection.query(
-            query_embeddings=[query_embedding],
-            n_results=n_results,
-        )
+        query_args = {
+            "query_embeddings": [query_embedding],
+            "n_results": n_results,
+        }
 
-        documents = results.get("documents", [[]])
+        if document_id:
+            query_args["where"] = {
+                "document_id": document_id
+            }
+
+        results = self.collection.query(**query_args)
+
+        documents = results.get("documents", [])
 
         return documents[0] if documents else []
+
+    def delete_document(self, document_id: str) -> None:
+        """Remove all stored chunks for a document."""
+
+        self.collection.delete(
+            where={"document_id": document_id}
+        )
 
 
 vector_store = VectorStore()

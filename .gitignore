@@ -6,6 +6,7 @@
 # Generated application data
 server/data/uploads/*
 !server/data/uploads/.gitkeep
+server/uploads/
 server/data/chroma_db/*
 !server/data/chroma_db/.gitkeep
 

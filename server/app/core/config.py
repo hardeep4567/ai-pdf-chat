@@ -1,8 +1,10 @@
 
 import os
+from pathlib import Path
+
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 
 class Settings:
@@ -27,6 +29,28 @@ class Settings:
     CHROMA_DB_PATH: str = "data/chroma_db"
     UPLOAD_DIR: str = "data/uploads"
 
+    DATABASE_URL: str = os.getenv("DATABASE_URL")
+    JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "")
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(
+        os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "15")
+    )
+    REFRESH_TOKEN_EXPIRE_DAYS: int = int(
+        os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "7")
+    )
+    AUTH_COOKIE_SECURE: bool = (
+        os.getenv("AUTH_COOKIE_SECURE", "true").lower() == "true"
+    )
+    FRONTEND_ORIGINS: list[str] = [
+        origin.strip()
+        for origin in os.getenv(
+            "FRONTEND_ORIGINS",
+            (
+                "http://localhost:3000,http://127.0.0.1:3000,"
+                "http://localhost:3001,http://127.0.0.1:3001"
+            ),
+        ).split(",")
+        if origin.strip()
+    ]
 
 # Create settings instance outside the class
 settings = Settings()
