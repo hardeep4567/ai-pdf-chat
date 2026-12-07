@@ -1,8 +1,17 @@
 
+import logging
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -10,6 +19,7 @@ from app.api.dependencies import get_current_user
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.vector_store import vector_store
+from app.models.chat import Chat
 from app.models.document import Document
 from app.models.user import User
 from app.schemas.document import DocumentSummary, DocumentUploadResponse
@@ -17,6 +27,7 @@ from app.services.document_service import document_service
 
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
+logger = logging.getLogger(__name__)
 
 UPLOAD_DIR = Path(settings.UPLOAD_DIR)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -138,3 +149,67 @@ def list_documents(
         .order_by(Document.uploaded_at.desc())
         .all()
     )
+
+
+@router.delete(
+    "/{document_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_document(
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    """Delete an owned document, its chat history, and stored PDF data."""
+
+    document = (
+        db.query(Document)
+        .filter(
+            Document.document_id == document_id,
+            Document.user_id == current_user.id,
+        )
+        .first()
+    )
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+
+    file_path = Path(document.file_path)
+    try:
+        db.query(Chat).filter(Chat.document_id == document_id).delete(
+            synchronize_session=False
+        )
+        db.delete(document)
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Could not delete the document and its chat history.",
+        ) from exc
+
+    try:
+        vector_store.delete_document(document_id)
+        file_path.unlink(missing_ok=True)
+    except OSError as exc:
+        logger.exception(
+            "Could not remove stored data for document %s",
+            document_id,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "The document and chat history were deleted, but stored file "
+                "or vector data could not be fully removed."
+            ),
+        ) from exc
+    except Exception as exc:
+        logger.exception("Could not remove vectors for document %s", document_id)
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "The document and chat history were deleted, but vector data "
+                "could not be fully removed."
+            ),
+        ) from exc
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

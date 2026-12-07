@@ -971,6 +971,44 @@ textarea:focus-visible {
   overflow: auto;
 }
 
+.document-row,
+.chat-history-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 3px;
+}
+
+.document-row .document-select {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+}
+
+.delete-button {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #929b93;
+  cursor: pointer;
+}
+
+.delete-button:hover:not(:disabled) {
+  border-color: #f0d7d2;
+  background: #fff7f5;
+  color: #a64e43;
+}
+
+.delete-button:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+
 .chat-history-heading {
   display: flex;
   align-items: center;
@@ -996,7 +1034,8 @@ textarea:focus-visible {
 
 .chat-history-entry {
   display: grid;
-  width: 100%;
+  min-width: 0;
+  flex: 1;
   gap: 5px;
   padding: 8px;
   border: 1px solid transparent;

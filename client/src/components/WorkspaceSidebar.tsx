@@ -14,10 +14,13 @@ type WorkspaceSidebarProps = {
   chatHistory: ChatHistoryEntry[];
   activeDocument: ActiveDocument | null;
   uploading: boolean;
+  deletingItem: string | null;
   onStartNewChat: () => void;
   onOpenUpload: () => void;
   onSelectDocument: (document: SavedDocument) => void;
   onSelectHistory: (entry: ChatHistoryEntry) => void;
+  onDeleteDocument: (document: SavedDocument) => void;
+  onDeleteChat: (entry: ChatHistoryEntry) => void;
   onSignOut: () => void;
 };
 
@@ -27,10 +30,13 @@ export function WorkspaceSidebar({
   chatHistory,
   activeDocument,
   uploading,
+  deletingItem,
   onStartNewChat,
   onOpenUpload,
   onSelectDocument,
   onSelectHistory,
+  onDeleteDocument,
+  onDeleteChat,
   onSignOut,
 }: WorkspaceSidebarProps) {
   return (
@@ -63,27 +69,43 @@ export function WorkspaceSidebar({
 
       {documents.length > 0 ? (
         <div className="saved-document-list">
-          {documents.map((document) => (
-            <button
-              className={`document-card document-select${activeDocument?.id === document.document_id ? " selected" : ""}`}
-              key={document.document_id}
-              type="button"
-              onClick={() => onSelectDocument(document)}
-            >
-              <span className="document-icon">
-                <Icon name="file" size={18} />
-              </span>
-              <span className="document-details">
-                <span className="document-name">{document.filename}</span>
-                <span className="document-meta">Saved PDF</span>
-              </span>
-              {activeDocument?.id === document.document_id && (
-                <span className="document-ready" aria-label="Selected">
-                  <Icon name="check" size={15} />
-                </span>
-              )}
-            </button>
-          ))}
+          {documents.map((document) => {
+            const deleting =
+              deletingItem === `document:${document.document_id}`;
+            return (
+              <div className="document-row" key={document.document_id}>
+                <button
+                  className={`document-card document-select${activeDocument?.id === document.document_id ? " selected" : ""}`}
+                  type="button"
+                  onClick={() => onSelectDocument(document)}
+                  disabled={deleting}
+                >
+                  <span className="document-icon">
+                    <Icon name="file" size={18} />
+                  </span>
+                  <span className="document-details">
+                    <span className="document-name">{document.filename}</span>
+                    <span className="document-meta">Saved PDF</span>
+                  </span>
+                  {activeDocument?.id === document.document_id && (
+                    <span className="document-ready" aria-label="Selected">
+                      <Icon name="check" size={15} />
+                    </span>
+                  )}
+                </button>
+                <button
+                  className="delete-button"
+                  type="button"
+                  aria-label={`Delete document ${document.filename}`}
+                  title="Delete document and its chat history"
+                  onClick={() => onDeleteDocument(document)}
+                  disabled={deleting}
+                >
+                  <Icon name="trash" size={15} />
+                </button>
+              </div>
+            );
+          })}
         </div>
       ) : (
         <p className="empty-sidebar-copy">Your uploaded PDF will appear here.</p>
@@ -97,19 +119,36 @@ export function WorkspaceSidebar({
       </div>
       {chatHistory.length > 0 ? (
         <div className="chat-history-list">
-          {chatHistory.map((entry) => (
-            <button
-              className="chat-history-entry"
-              key={entry.id}
-              type="button"
-              onClick={() => onSelectHistory(entry)}
-            >
-              <span className="chat-history-question">{entry.question}</span>
-              <span className="chat-history-document">
-                {entry.document_name}
-              </span>
-            </button>
-          ))}
+          {chatHistory.map((entry) => {
+            const deleting = deletingItem === `chat:${entry.id}`;
+            return (
+              <div className="chat-history-row" key={entry.id}>
+                <button
+                  className="chat-history-entry"
+                  type="button"
+                  onClick={() => onSelectHistory(entry)}
+                  disabled={deleting}
+                >
+                  <span className="chat-history-question">
+                    {entry.question}
+                  </span>
+                  <span className="chat-history-document">
+                    {entry.document_name}
+                  </span>
+                </button>
+                <button
+                  className="delete-button"
+                  type="button"
+                  aria-label="Delete chat"
+                  title="Delete this chat exchange"
+                  onClick={() => onDeleteChat(entry)}
+                  disabled={deleting}
+                >
+                  <Icon name="trash" size={15} />
+                </button>
+              </div>
+            );
+          })}
         </div>
       ) : (
         <p className="empty-sidebar-copy">

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -88,6 +88,42 @@ def get_user_chat_history(
         )
         for chat, filename in rows
     ]
+
+
+@router.delete(
+    "/history/{chat_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_chat_history_entry(
+    chat_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    """Delete one chat exchange belonging to the current user."""
+
+    chat = (
+        db.query(Chat)
+        .join(Document, Chat.document_id == Document.document_id)
+        .filter(
+            Chat.id == chat_id,
+            Document.user_id == current_user.id,
+        )
+        .first()
+    )
+    if chat is None:
+        raise HTTPException(status_code=404, detail="Chat history not found.")
+
+    try:
+        db.delete(chat)
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Could not delete the chat history.",
+        ) from exc
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{document_id}", response_model=list[ChatResponse])

@@ -123,6 +123,7 @@ export default function Home() {
   const [authError, setAuthError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [sending, setSending] = useState(false);
+  const [deletingItem, setDeletingItem] = useState<string | null>(null);
   const [savedDocuments, setSavedDocuments] = useState<SavedDocument[]>([]);
   const [chatHistory, setChatHistory] = useState<ChatHistoryEntry[]>([]);
   const [activeDocument, setActiveDocument] = useState<ActiveDocument | null>(
@@ -356,6 +357,93 @@ export default function Home() {
     }
   }
 
+  async function deleteDocument(document: SavedDocument) {
+    if (
+      !window.confirm(
+        `Delete "${document.filename}" and all of its chat history? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+
+    const deletingKey = `document:${document.document_id}`;
+    setDeletingItem(deletingKey);
+    setAuthError("");
+    try {
+      const response = await authenticatedFetch(
+        `/api/v1/documents/${encodeURIComponent(document.document_id)}`,
+        { method: "DELETE" },
+        handleUnauthorized,
+      );
+      if (!response.ok) {
+        throw new Error(await getApiError(response));
+      }
+
+      setSavedDocuments((current) =>
+        current.filter((item) => item.document_id !== document.document_id),
+      );
+      setChatHistory((current) =>
+        current.filter((item) => item.document_id !== document.document_id),
+      );
+      if (activeDocument?.id === document.document_id) {
+        setActiveDocument(null);
+        setMessages([]);
+        setDraft("");
+      }
+    } catch (error) {
+      setAuthError(
+        error instanceof Error ? error.message : "Could not delete the PDF.",
+      );
+    } finally {
+      setDeletingItem(null);
+    }
+  }
+
+  async function deleteChat(entry: ChatHistoryEntry) {
+    if (!window.confirm("Delete this saved chat exchange?")) {
+      return;
+    }
+
+    setDeletingItem(`chat:${entry.id}`);
+    setAuthError("");
+    try {
+      const response = await authenticatedFetch(
+        `/api/v1/chat/history/${entry.id}`,
+        { method: "DELETE" },
+        handleUnauthorized,
+      );
+      if (!response.ok) {
+        throw new Error(await getApiError(response));
+      }
+
+      setChatHistory((current) =>
+        current.filter((item) => item.id !== entry.id),
+      );
+      if (activeDocument?.id === entry.document_id) {
+        const document = savedDocuments.find(
+          (item) => item.document_id === entry.document_id,
+        );
+        if (document) {
+          try {
+            await loadDocumentHistory(document);
+          } catch (error) {
+            setAuthError(
+              error instanceof Error
+                ? `Chat deleted, but the remaining history could not be loaded: ${error.message}`
+                : "Chat deleted, but the remaining history could not be loaded.",
+            );
+          }
+        }
+      }
+    } catch (error) {
+      setAuthError(
+        error instanceof Error ? error.message : "Could not delete the chat.",
+      );
+    } finally {
+      setDeletingItem(null);
+    }
+  }
+
   function openChatHistory(entry: ChatHistoryEntry) {
     setActiveDocument({
       id: entry.document_id,
@@ -573,10 +661,13 @@ export default function Home() {
         chatHistory={chatHistory}
         activeDocument={activeDocument}
         uploading={uploading}
+        deletingItem={deletingItem}
         onStartNewChat={startNewChat}
         onOpenUpload={() => fileInputRef.current?.click()}
         onSelectDocument={(document) => void selectDocument(document)}
         onSelectHistory={openChatHistory}
+        onDeleteDocument={(document) => void deleteDocument(document)}
+        onDeleteChat={(entry) => void deleteChat(entry)}
         onSignOut={() => void handleLogout()}
       />
       <ConversationPanel

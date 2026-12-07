@@ -51,6 +51,22 @@ class Settings:
         ).split(",")
         if origin.strip()
     ]
+        # Ollama LLM generation settings
+    LLM_TEMPERATURE: float = float(
+        os.getenv("LLM_TEMPERATURE", "0.2")
+    )
+
+    LLM_TOP_P: float = float(
+        os.getenv("LLM_TOP_P", "0.8")
+    )
+
+    LLM_TOP_K: int = int(
+        os.getenv("LLM_TOP_K", "40")
+    )
+
+    LLM_NUM_PREDICT: int = int(
+        os.getenv("LLM_NUM_PREDICT", "500")
+    )
 
 # Create settings instance outside the class
 settings = Settings()

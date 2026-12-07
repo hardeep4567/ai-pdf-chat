@@ -5,7 +5,8 @@ export type IconName =
   | "send"
   | "plus"
   | "check"
-  | "arrow";
+  | "arrow"
+  | "trash";
 
 export function Icon({
   name,
@@ -71,6 +72,12 @@ export function Icon({
       return (
         <svg {...shared}>
           <path d="M7 17 17 7M7 7h10v10" />
+        </svg>
+      );
+    case "trash":
+      return (
+        <svg {...shared}>
+          <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" />
         </svg>
       );
   }

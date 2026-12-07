@@ -136,6 +136,12 @@ class PersistenceApiTests(unittest.TestCase):
                     answer="Private answer",
                 )
             )
+            db.flush()
+            other_chat_id = (
+                db.query(Chat.id)
+                .filter(Chat.document_id == other_document.document_id)
+                .scalar()
+            )
             db.commit()
 
         user_history = self.client.get("/api/v1/chat/history")
@@ -153,6 +159,97 @@ class PersistenceApiTests(unittest.TestCase):
             user_history.json()[0]["question"],
             "Summarize this PDF",
         )
+
+        chat_id = user_history.json()[0]["id"]
+        delete_response = self.client.delete(
+            f"/api/v1/chat/history/{chat_id}"
+        )
+        self.assertEqual(delete_response.status_code, 204)
+        self.assertEqual(
+            self.client.get("/api/v1/chat/doc-123").json(),
+            [],
+        )
+
+        foreign_delete_response = self.client.delete(
+            f"/api/v1/chat/history/{other_chat_id}"
+        )
+        self.assertEqual(foreign_delete_response.status_code, 404)
+        self.assertEqual(
+            self.client.get("/api/v1/chat/history").status_code,
+            200,
+        )
+
+    def test_delete_document_removes_file_vectors_and_all_chat_history(self):
+        async def fake_process_pdf(file_path: str) -> dict:
+            return {
+                "document_id": "doc-to-delete",
+                "total_chunks": 1,
+                "message": "PDF processed successfully.",
+            }
+
+        with patch.object(
+            documents.document_service,
+            "process_pdf",
+            new=fake_process_pdf,
+        ):
+            upload_response = self.client.post(
+                "/api/v1/documents/upload",
+                files={"file": ("delete-me.pdf", b"pdf content", "application/pdf")},
+            )
+
+        self.assertEqual(upload_response.status_code, 200)
+        with self.session_factory() as db:
+            document = (
+                db.query(Document)
+                .filter(Document.document_id == "doc-to-delete")
+                .one()
+            )
+            file_path = Path(document.file_path)
+            db.add(
+                Chat(
+                    document_id=document.document_id,
+                    question="Question to delete",
+                    answer="Answer to delete",
+                )
+            )
+            other_user = User(
+                email="another-user@example.com",
+                password_hash="not-used-in-this-test",
+            )
+            db.add(other_user)
+            db.flush()
+            db.add(
+                Document(
+                    document_id="private-doc",
+                    user_id=other_user.id,
+                    filename="private.pdf",
+                    file_path="private.pdf",
+                )
+            )
+            db.commit()
+
+        foreign_delete = self.client.delete(
+            "/api/v1/documents/private-doc"
+        )
+        self.assertEqual(foreign_delete.status_code, 404)
+
+        with patch.object(documents.vector_store, "delete_document") as delete_vectors:
+            response = self.client.delete("/api/v1/documents/doc-to-delete")
+
+        self.assertEqual(response.status_code, 204)
+        delete_vectors.assert_called_once_with("doc-to-delete")
+        self.assertFalse(file_path.exists())
+        self.assertEqual(self.client.get("/api/v1/documents/").json(), [])
+        self.assertEqual(self.client.get("/api/v1/chat/history").json(), [])
+        self.assertEqual(
+            self.client.get("/api/v1/chat/doc-to-delete").status_code,
+            404,
+        )
+
+        missing_response = self.client.delete(
+            "/api/v1/documents/doc-to-delete"
+        )
+        self.assertEqual(missing_response.status_code, 404)
 
 
 if __name__ == "__main__":
